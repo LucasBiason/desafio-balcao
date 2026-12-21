@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+# Verifique os blobs do índice, inclusive em commits parciais. As dependências
+# instaladas pela subida continuam pertencendo à worktree que iniciou o commit.
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+snapshot="$(mktemp -d "${TMPDIR:-/tmp}/balcao-index-XXXXXXXX")"
+trap 'rm -rf "$snapshot"' EXIT
+trap 'exit 1' HUP INT TERM
+git checkout-index --all --prefix="$snapshot/"
+for workspace in api web; do
+  ln -s "$root/$workspace/node_modules" "$snapshot/$workspace/node_modules"
+done
+(
+  cd "$snapshot"
+  unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_COMMON_DIR
+  node harness/gates.mjs
+)
