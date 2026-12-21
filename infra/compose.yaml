@@ -78,3 +78,8 @@ services:
 
 volumes:
   pgdata:
+
+networks:
+  default:
+    external: true
+    name: ${BALCAO_NETWORK:?Use ./project up}

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { installDependencies, project, root, run, uploads, withEnvironment } from './local-env.mjs'
+import { installDependencies, network, project, root, run, uploads, withEnvironment } from './local-env.mjs'
 
 function address(compose, service, port) {
   const published = compose(['port', service, port], true)
@@ -37,6 +37,7 @@ try {
       }
       console.log([
         `Ambiente: ${project}`,
+        `Rede: ${network}`,
         `API: http://${api}`,
         `Front: http://${web}`,
         `Banco: postgres://${db}/balcao`,

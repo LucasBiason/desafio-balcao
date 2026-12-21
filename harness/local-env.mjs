@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 export const root = realpathSync(fileURLToPath(new URL('..', import.meta.url)))
 const instance = createHash('sha256').update(root).digest('hex').slice(0, 20)
 export const project = `balcao-${instance}`
+export const network = `${project}-net`
 const stateDir = join(homedir(), '.cache', 'balcao', project)
 export const uploads = join(stateDir, 'uploads')
 const settings = join(stateDir, 'settings.json')
@@ -28,6 +29,63 @@ function useLocalDocker() {
   if (selected) args.push(selected)
   const endpoint = (!selected && process.env.DOCKER_HOST) || run('docker', args, { capture: true })
   if (!endpoint.startsWith('unix://')) throw new Error('O ambiente requer um Docker local por socket Unix.')
+}
+
+function networkOwner() {
+  const result = spawnSync('docker', [
+    'network', 'inspect', '--format', '{{index .Labels "dev.balcao.instance"}}', network,
+  ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  if (result.error) throw result.error
+  if (result.status === 0) {
+    if (result.stdout.trim() !== project) throw new Error(`A rede ${network} pertence a outro ambiente.`)
+    return true
+  }
+  if (/no such network|not found/i.test(result.stderr)) return false
+  throw new Error(`Não foi possível consultar a rede ${network}: ${result.stderr.trim()}`)
+}
+
+function createNetwork(subnet) {
+  const args = [
+    'network', 'create', '--driver', 'bridge',
+    '--label', `dev.balcao.instance=${project}`,
+    '--label', `com.docker.compose.project=${project}`,
+  ]
+  if (subnet) args.push('--subnet', subnet)
+  const result = spawnSync('docker', [...args, network], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  if (result.error) throw result.error
+  return { created: result.status === 0, error: result.stderr.trim() }
+}
+
+function ensureNetwork() {
+  if (networkOwner()) return false
+  const automatic = createNetwork()
+  if (automatic.created) return true
+  if (!/fully subnetted|available, non-overlapping|address pool/i.test(automatic.error)) {
+    throw new Error(`Não foi possível criar a rede ${network}: ${automatic.error}`)
+  }
+
+  // A rede padrão do daemon pode ter esgotado os blocos grandes. O próprio
+  // Docker reserva atomicamente um bloco /28 distinto para esta cópia.
+  const offset = Number.parseInt(instance.slice(0, 8), 16) % 768
+  for (let attempt = 0; attempt < 768; attempt++) {
+    const slot = (offset + attempt) % 768
+    const subnet = `10.${210 + Math.floor(slot / 256)}.${240 + Math.floor((slot % 256) / 16)}.${(slot % 16) * 16}/28`
+    const result = createNetwork(subnet)
+    if (result.created) {
+      console.log(`Rede dedicada criada em ${subnet} após esgotamento do pool automático.`)
+      return true
+    }
+    if (!/overlap|overlaps|address pool|subnet.*use/i.test(result.error)) {
+      throw new Error(`Não foi possível criar a rede ${network}: ${result.error}`)
+    }
+  }
+  throw new Error('Nenhuma sub-rede dedicada disponível para esta cópia do Balcão.')
+}
+
+function removeNetwork() {
+  if (networkOwner()) run('docker', ['network', 'rm', network])
 }
 
 function settingsFor(action) {
@@ -84,6 +142,7 @@ export async function withEnvironment(action, work) {
       BALCAO_DB_PASSWORD: config.database,
       BALCAO_JWT_SECRET: config.jwt,
       BALCAO_DB_PORT: '0',
+      BALCAO_NETWORK: network,
       BALCAO_UPLOADS: uploads,
       BALCAO_UID: String(process.getuid()),
       BALCAO_GID: String(process.getgid()),
@@ -93,7 +152,20 @@ export async function withEnvironment(action, work) {
       ['compose', '--project-name', project, '--project-directory', root, '--file', join(root, 'infra', 'compose.yaml'), '--env-file', '/dev/null', ...args],
       { env, capture },
     )
-    await work(compose)
+    const createdNetwork = action === 'up' && ensureNetwork()
+    try {
+      await work(compose)
+      if (action === 'down') removeNetwork()
+    } catch (error) {
+      if (createdNetwork) {
+        try {
+          removeNetwork()
+        } catch {
+          console.error(`Não foi possível remover a rede ${network}. Use ./project down nesta cópia.`)
+        }
+      }
+      throw error
+    }
   } finally {
     closeSync(fd)
     unlinkSync(lock)
