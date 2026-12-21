@@ -5,5 +5,6 @@ cd "$root"
 case "${1:-}" in
   up) exec node harness/up.mjs ;;
   down) exec node harness/down.mjs ;;
-  *) printf 'Uso: ./project up | down\n' >&2; exit 2 ;;
+  gates) exec node harness/gates.mjs ;;
+  *) printf 'Uso: ./project up | down | gates\n' >&2; exit 2 ;;
 esac

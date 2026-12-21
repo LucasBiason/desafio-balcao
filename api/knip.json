@@ -1,0 +1,8 @@
+{
+  "entry": ["src/main.ts", "src/jobs/triage-worker.ts", "prisma/seed.ts"],
+  "project": ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}", "!dist/**", "!coverage/**"],
+  "vitest": {
+    "config": ["vitest.config.mts", "vitest.integration.config.mts"],
+    "entry": ["src/**/*.test.ts", "test/integration/**/*.test.ts"]
+  }
+}

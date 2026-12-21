@@ -1,4 +1,7 @@
-import { installDependencies, project, uploads, withEnvironment } from './local-env.mjs'
+import { spawnSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
+import { join } from 'node:path'
+import { installDependencies, project, root, run, uploads, withEnvironment } from './local-env.mjs'
 
 function address(compose, service, port) {
   const published = compose(['port', service, port], true)
@@ -13,6 +16,10 @@ try {
     const alreadyRunning = compose(['ps', '--status', 'running', '--quiet'], true)
     installDependencies('api')
     installDependencies('web')
+    const git = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8' })
+    if (git.status === 0 && realpathSync(git.stdout.trim()) === root) {
+      run(process.execPath, [join(root, 'harness/install-hook.mjs')])
+    }
     try {
       compose(['build', 'api', 'web'])
       compose(['up', '-d', '--wait', '--wait-timeout', '90', 'db'])
