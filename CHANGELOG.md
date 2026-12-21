@@ -7,6 +7,7 @@
 - Comandos `project up`, `project down` e `project gates` para desenvolvimento local isolado.
 - Gates G1–G12, exemplos de violações e hook de pre-commit sobre o índice Git.
 - Instruções para agentes, especificação verificável e registro de incidentes.
+- Diagramas de arquitetura do harness, isolamento de worktrees e fluxo da triagem existente.
 
 ### Changed
 

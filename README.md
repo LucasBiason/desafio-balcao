@@ -107,6 +107,7 @@ A porta `49152` é ilustrativa. Substitua a URL pelo endereço **API** exibido n
 | `harness/` | Comandos de ambiente, regras e exemplos de violações |
 | `kit-gates/` e `blackbox/` | Contratos e verificações preservados da base |
 | [PRD](docs/prd/index.md) | Escopo do harness e critérios |
+| [Arquitetura](docs/design/architecture.md) | Diagramas de isolamento, fluxo do agente de desenvolvimento e triagem existente |
 | [Spec](docs/specs/F01-harness/spec.md) · [Plano](docs/specs/F01-harness/plan.md) · [Contrato](docs/specs/F01-harness/contract.md) | Engenharia e validação |
 
 ## Incidentes

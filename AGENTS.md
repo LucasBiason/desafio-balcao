@@ -33,6 +33,7 @@ Linux ou macOS, Node.js 22 LTS, Git e Docker Compose. A triagem é simulada por 
 
 - [README](README.md) — comandos, contrato, gates, exemplos e decisões.
 - [PRD](docs/prd/index.md) e [especificação](docs/specs/F01-harness/spec.md) — escopo e regras.
+- [Arquitetura](docs/design/architecture.md) — isolamento, ciclo do agente e triagem.
 - [Contrato](docs/specs/F01-harness/contract.md) — critérios verificáveis.
 - [Infraestrutura](infra/compose.yaml) e [harness](harness/) — ambiente e ferramentas.
 - [Incidentes](docs/incidentes.md) — falhas observadas, prevenção e commits.
