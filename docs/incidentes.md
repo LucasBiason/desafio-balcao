@@ -71,3 +71,13 @@ As entradas descrevem erros de implementação ou orientação observados em ens
 **Verificação.** O ensaio criou quatro redes simultâneas com identidades diferentes: duas receberam sub-redes automáticas e duas usaram o fallback. As quatro tinham blocos distintos e foram removidas ao encerrar. Também foi verificado o ciclo de subida, descida, segunda descida e nova subida do ambiente.
 
 **Commit:** `04d9fcabacc4abf9482fa219eb6a9163ce2891a9` (`harness/local-env.mjs`, `harness/up.mjs`, `infra/compose.yaml`).
+
+## 8. Análise de ambiente e dependências opcionais confundia casos de callbacks e comandos — 21/12/2026
+
+**Ocorrência.** A última revisão descobriu que um serviço podia ler o ambiente por meio de `import('node:process').then(p => p.env.PORT)` sem gerar G5. O diagnóstico de dependências opcionais também considerava qualquer palavra de um script npm como um executável; assim, uma dependência chamada `build` acabava considerada usada pelo argumento de `vite build`. Os dois casos foram reproduzidos em cópia descartável antes da correção.
+
+**Prevenção.** A interpretação estática passou a reconhecer o parâmetro simbólico de callbacks inline que recebem o módulo de processo, incluindo desestruturação. A análise de scripts distingue os executáveis dos argumentos nos segmentos de comandos, preservando o reconhecimento de `npx` e `npm exec` literais.
+
+**Verificação.** A nova rodada emitiu G5 para quatro formas de callback e G10 para dois argumentos confundidos com dependências usadas. Controles com acesso a `pid`, promessas alheias ao módulo de processo e comandos efetivamente utilizados continuaram válidos. Depois da remoção dos casos, os 12 gates passaram.
+
+**Commit:** `be7c6fbdf89f8c913d4e531c8a6a75f944256b95` (`harness/gate-source.mjs`).
