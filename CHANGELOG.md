@@ -10,6 +10,6 @@
 
 ### Changed
 
-- Inicialização idempotente e infraestrutura Compose isolada por worktree.
+- Inicialização idempotente, infraestrutura Compose isolada e alocação de rede por worktree com fallback para o pool esgotado.
 - Refatoração de fronteiras HTTP, serviços, persistência, configuração e integração, preservando o contrato existente.
 - Front que utiliza o proxy da própria cópia e dependências sem uso removidas.

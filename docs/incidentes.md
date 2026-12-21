@@ -51,3 +51,23 @@ As entradas descrevem erros de implementação ou orientação observados em ens
 **Verificação.** Em clone descartável, crie um módulo órfão na raiz de `web/` e um `.d.ts` inválido dentro de `api/src/`. A nova rodada emitiu G10 para o módulo órfão e G1/TS2344 para a declaração local. Remova as fixtures e confirme o gate limpo.
 
 **Commit:** `112de5936aedd925fcce3cb0edfe4c55735d310c` (`harness/gate-source.mjs`, `api/knip.json`, `web/knip.json`).
+
+## 6. Primeiro isolamento deixou o endereço fixo nas rotas de anexos — 21/12/2026
+
+**Ocorrência.** A avaliação independente da primeira fase (`dea5290`) autenticou o cliente no front isolado e confirmou a triagem Financeiro/Urgente em 3,713 s. Ao enviar um `.txt`, o navegador tentou acessar `http://localhost:4000/api/tickets/.../attachments` e exibiu `Failed to fetch`. As operações de anexos ainda tinham caminhos próprios de requisição, fora do cliente HTTP já ajustado.
+
+**Prevenção.** Upload e download passaram a consumir a mesma configuração de origem utilizada pelas demais chamadas. G12 identifica URLs absolutas de loopback fora da configuração do front. O contrato da API de anexos e o comportamento da interface permanecem os originais.
+
+**Verificação.** Em duas worktrees, entre no front da primeira cópia, crie um chamado e envie um `.txt` pelo formulário. O arquivo deve aparecer no diretório de anexos daquela instância. A segunda instância deve conservar seu próprio diretório e suas próprias operações.
+
+**Commit:** `112de5936aedd925fcce3cb0edfe4c55735d310c` (`web/src/api/tickets.ts`, `web/src/pages/TicketDetailPage.tsx`, `harness/gate-source.mjs`).
+
+## 7. O harness assumiu disponibilidade do pool automático de redes Docker — 21/12/2026
+
+**Ocorrência.** Na homologação independente da fase de ambiente, duas subidas da primeira cópia passaram. A segunda worktree falhou ao criar sua rede com `all predefined address pools have been fully subnetted`. A primeira subida de outra avaliação limpa reproduziu o mesmo erro. Os demais projetos em execução foram preservados.
+
+**Prevenção.** O harness reserva uma rede exclusiva, identificada e rotulada por cópia. Quando o pool automático está esgotado, o Docker seleciona atomicamente uma sub-rede dedicada de um conjunto de blocos `/28`. Conflitos de endereçamento são tratados por nova tentativa. A descida remove apenas a rede pertencente à instância, sem derrubar redes de outros projetos.
+
+**Verificação.** O ensaio criou quatro redes simultâneas com identidades diferentes: duas receberam sub-redes automáticas e duas usaram o fallback. As quatro tinham blocos distintos e foram removidas ao encerrar. Também foi verificado o ciclo de subida, descida, segunda descida e nova subida do ambiente.
+
+**Commit:** `04d9fcabacc4abf9482fa219eb6a9163ce2891a9` (`harness/local-env.mjs`, `harness/up.mjs`, `infra/compose.yaml`).

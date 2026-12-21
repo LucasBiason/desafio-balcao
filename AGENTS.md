@@ -10,7 +10,7 @@ Central de chamados em manutenção. Preserve o contrato HTTP e o comportamento 
 - `npm --prefix api test` — testes unitários após a primeira subida.
 - `bash kit-gates/verificar.sh . './project gates'` — execute em clone descartável e Git limpo, após `up`.
 
-Linux ou macOS, Node.js 22 LTS, Git e Docker Compose. A triagem é simulada por padrão. Para outra instância, crie uma worktree e repita a subida.
+Linux ou macOS, Node.js 22 LTS, Git e Docker Compose. A triagem é simulada por padrão. Para outra instância, crie uma worktree e repita a subida. O harness reserva uma rede dedicada mesmo quando o pool automático está esgotado.
 
 ## Contas de demonstração
 

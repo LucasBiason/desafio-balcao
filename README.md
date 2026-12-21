@@ -14,7 +14,7 @@ Na raiz de um clone limpo:
 ./project down
 ```
 
-A subida instala as dependências pelo lockfile, gera o cliente Prisma, migra e inicializa o banco, ativa o hook Git e inicia a API, o worker e o front. Abra o endereço **Front** exibido. A saída inclui **API**, **Front**, **Banco**, **Anexos** e a identificação da cópia. A triagem fake funciona sem chave de IA.
+A subida instala as dependências pelo lockfile, gera o cliente Prisma, migra e inicializa o banco, ativa o hook Git e inicia a API, o worker e o front. Abra o endereço **Front** exibido. A saída inclui **API**, **Front**, **Banco**, **Anexos**, **Rede** e a identificação da cópia. A triagem fake funciona sem chave de IA.
 
 A subida pode ser repetida com a aplicação em execução. A descida encerra apenas os processos e as redes da cópia atual e preserva seu volume PostgreSQL e seus anexos. Para validar duas worktrees, mantenha a primeira em execução e rode:
 
@@ -90,7 +90,7 @@ A porta `49152` é ilustrativa. Substitua a URL pelo endereço **API** exibido n
 
 ## Decisões
 
-- **Ambientes:** uma identidade derivada do caminho real da worktree seleciona seu projeto Compose, volume PostgreSQL, credenciais locais e diretório de anexos. Portas de loopback livres são atribuídas pelo Docker. O worker é independente da API e consome exclusivamente o banco da cópia.
+- **Ambientes:** uma identidade derivada do caminho real da worktree seleciona seu projeto Compose, volume PostgreSQL, credenciais locais e diretório de anexos. Portas de loopback livres são atribuídas pelo Docker. A rede dedicada recebe um bloco automático ou um bloco `/28` quando o pool do daemon estiver esgotado, com reserva e remoção restritas à própria cópia. O worker é independente da API e consome exclusivamente o banco da cópia.
 - **Seed:** o bootstrap gera o cliente Prisma antes da migração e da seed. Contas são preservadas por endereço de e-mail e chamados iniciais por identidade estável. Uma transação serializa a inicialização.
 - **Camadas:** a composição das dependências ocorre na entrada da API. O transporte HTTP adapta os resultados dos serviços de domínio, e os repositórios encapsulam o Prisma. Configuração e integração de IA têm fronteiras próprias. Os testes existentes e o contrato HTTP orientaram a refatoração.
 - **Front:** o proxy do Vite encaminha `/api` ao backend da própria instância. As telas recebem os mesmos dados do contrato original.
