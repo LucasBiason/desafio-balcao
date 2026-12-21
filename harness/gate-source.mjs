@@ -182,14 +182,27 @@ function environmentReader(ts, node, checker, api, aliases) {
     return Boolean(bindings && (ts.isNamedImports(bindings) || ts.isNamedExports(bindings))
       && bindings.elements.some(element => (element.propertyName ?? element.name).text === 'env'))
   }
-  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && isBase(node.initializer)) {
-    aliases.add(checker.getSymbolAtLocation(node.name))
+  // O primeiro parâmetro de .then recebe o módulo importado. O símbolo
+  // distingue esse parâmetro de outros callbacks com nomes iguais.
+  let binding
+  if (ts.isVariableDeclaration(node) && isBase(node.initializer)) {
+    binding = node.name
+  } else if (api && ts.isCallExpression(node) && propertyName(ts, node.expression, checker) === 'then'
+    && isBase(node.expression.expression)) {
+    const callback = unwrapped(ts, node.arguments[0])
+    if (callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
+      binding = callback.parameters[0]?.name
+    }
   }
-  if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && isBase(node.initializer)) {
-    return node.name.elements.some(element => {
+  if (!binding) return false
+  if (ts.isIdentifier(binding)) aliases.add(checker.getSymbolAtLocation(binding))
+  if (ts.isObjectBindingPattern(binding)) {
+    for (const element of binding.elements) {
       const key = element.propertyName ?? element.name
-      return ts.isComputedPropertyName(key) ? textValue(ts, key.expression, checker) === 'env' : key.text === 'env'
-    })
+      const name = ts.isComputedPropertyName(key) ? textValue(ts, key.expression, checker) : key.text
+      if (name === 'env') return true
+      if (api && name === 'default' && ts.isIdentifier(element.name)) aliases.add(checker.getSymbolAtLocation(element.name))
+    }
   }
   return false
 }
@@ -360,6 +373,31 @@ function reportCycles(graph, report) {
   for (const file of graph.keys()) if (!metadata.has(file)) connect(file)
 }
 
+// Reconheça apenas posições de comando, sem executar ou expandir o shell.
+// Em "vite build", por exemplo, "build" é argumento e não um executável.
+function scriptCommands(scripts) {
+  const commands = new Set()
+  for (const script of Object.values(scripts)) {
+    const segments = script.match(/(?:[^;&|\n"']|"[^"]*"|'[^']*')+/g) ?? []
+    for (const segment of segments) {
+      const words = segment.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []
+      while (/^[a-zA-Z_]\w*=/.test(words[0])) words.shift()
+      if (words[0] === 'npx' || (words[0] === 'npm' && words[1] === 'exec')) {
+        words.splice(0, words[0] === 'npx' ? 1 : 2)
+        while (words[0]?.startsWith('-')) {
+          const flag = words.shift()
+          if (flag === '--') break
+          if (flag === '-p' || flag === '--package') words.shift()
+        }
+      }
+      if (!words.length) continue
+      const command = words[0].replace(/^["']|["']$/g, '').split('/').at(-1)
+      commands.add(command.split('@')[0])
+    }
+  }
+  return commands
+}
+
 export function inspectProject(ts, root, workspace, report) {
   const directory = join(root, workspace)
   const configPath = join(directory, 'tsconfig.json')
@@ -416,7 +454,7 @@ export function inspectProject(ts, root, workspace, report) {
     if (source) analyzeSource(ts, source, paths, checker, options, cache, graph, optional, report)
   }
   reportCycles(graph, report)
-  const commands = new Set(Object.values(pkg.scripts ?? {}).flatMap(script => script.split(/[\s;&|]+/)))
+  const commands = scriptCommands(pkg.scripts ?? {})
   for (const name of optional) {
     const metadata = ts.readConfigFile(join(directory, 'node_modules', name, 'package.json'), ts.sys.readFile).config
     const binaries = typeof metadata?.bin === 'object' && metadata.bin ? Object.keys(metadata.bin) : [name.split('/').at(-1)]

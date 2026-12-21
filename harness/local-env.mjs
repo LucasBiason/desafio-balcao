@@ -31,16 +31,17 @@ function useLocalDocker() {
   if (!endpoint.startsWith('unix://')) throw new Error('O ambiente requer um Docker local por socket Unix.')
 }
 
-function networkOwner() {
+function ownedNetworkId() {
   const result = spawnSync('docker', [
-    'network', 'inspect', '--format', '{{index .Labels "dev.balcao.instance"}}', network,
+    'network', 'inspect', '--format', '{{.Id}} {{index .Labels "dev.balcao.instance"}}', network,
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   if (result.error) throw result.error
   if (result.status === 0) {
-    if (result.stdout.trim() !== project) throw new Error(`A rede ${network} pertence a outro ambiente.`)
-    return true
+    const [id, owner] = result.stdout.trim().split(/\s+/)
+    if (owner !== project || !/^[a-f0-9]{64}$/.test(id)) throw new Error(`A rede ${network} pertence a outro ambiente.`)
+    return id
   }
-  if (/no such network|not found/i.test(result.stderr)) return false
+  if (/no such network|not found/i.test(result.stderr)) return null
   throw new Error(`Não foi possível consultar a rede ${network}: ${result.stderr.trim()}`)
 }
 
@@ -59,7 +60,7 @@ function createNetwork(subnet) {
 }
 
 function ensureNetwork() {
-  if (networkOwner()) return false
+  if (ownedNetworkId()) return false
   const automatic = createNetwork()
   if (automatic.created) return true
   if (!/fully subnetted|available, non-overlapping|address pool/i.test(automatic.error)) {
@@ -85,7 +86,8 @@ function ensureNetwork() {
 }
 
 function removeNetwork() {
-  if (networkOwner()) run('docker', ['network', 'rm', network])
+  const id = ownedNetworkId()
+  if (id) run('docker', ['network', 'rm', id])
 }
 
 function settingsFor(action) {
