@@ -1,9 +1,20 @@
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { UserRepository } from '../repositories/user-repository'
+import { ApplicationError } from '../domain/application-error'
+import type { CurrentUser } from '../domain/ticket'
+import type { UserRepository } from '../repositories/user-repository'
 
-export class EmailTakenError extends Error {}
-export class InvalidCredentialsError extends Error {}
+export class EmailTakenError extends ApplicationError {
+  constructor() {
+    super('email_taken', 'E-mail já cadastrado')
+  }
+}
+
+export class InvalidCredentialsError extends ApplicationError {
+  constructor() {
+    super('invalid_credentials', 'E-mail ou senha inválidos')
+  }
+}
 
 export const registerSchema = z.object({
   name: z.string().trim().min(1, 'Nome é obrigatório'),
@@ -16,7 +27,7 @@ export const loginSchema = z.object({
   password: z.string(),
 })
 
-export function serializeUser(user: any) {
+function serializeUser(user: CurrentUser & { name: string; email: string }) {
   return { id: user.id, name: user.name, email: user.email, role: user.role }
 }
 
@@ -25,7 +36,7 @@ export class AuthService {
 
   async register(input: z.infer<typeof registerSchema>) {
     const existing = await this.users.findByEmail(input.email)
-    if (existing) throw new EmailTakenError('E-mail já cadastrado')
+    if (existing) throw new EmailTakenError()
     const passwordHash = await bcrypt.hash(input.password, 10)
     const user = await this.users.create({ name: input.name, email: input.email, passwordHash, role: 'customer' })
     return serializeUser(user)
@@ -33,9 +44,17 @@ export class AuthService {
 
   async login(input: z.infer<typeof loginSchema>) {
     const user = await this.users.findByEmail(input.email)
-    if (!user) throw new InvalidCredentialsError('E-mail ou senha inválidos')
+    if (!user) throw new InvalidCredentialsError()
     const ok = await bcrypt.compare(input.password, user.passwordHash)
-    if (!ok) throw new InvalidCredentialsError('E-mail ou senha inválidos')
+    if (!ok) throw new InvalidCredentialsError()
+    return serializeUser(user)
+  }
+
+  async getCurrentUser(id: string) {
+    const user = await this.users.findById(id)
+    if (!user) {
+      throw new ApplicationError('unauthorized', 'Usuário não encontrado')
+    }
     return serializeUser(user)
   }
 }

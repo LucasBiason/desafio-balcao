@@ -1,7 +1,13 @@
 import { PrismaClient } from '@prisma/client'
-import { env } from '../config/env'
+import { readDatabaseConfig } from '../config/env'
+
+const database = readDatabaseConfig()
 
 export const prisma = new PrismaClient({
-  datasources: { db: { url: env.DATABASE_URL } },
-  log: env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
+  datasources: { db: { url: database.DATABASE_URL } },
+  log: database.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
 })
+
+export async function checkDatabase() {
+  await prisma.$queryRaw`SELECT 1`
+}

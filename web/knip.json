@@ -1,0 +1,4 @@
+{
+  "entry": ["src/main.tsx"],
+  "project": ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}", "!dist/**", "!coverage/**"]
+}

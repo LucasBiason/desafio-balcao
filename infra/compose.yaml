@@ -1,0 +1,85 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: balcao
+      POSTGRES_PASSWORD: ${BALCAO_DB_PASSWORD:?Use ./project up}
+      POSTGRES_DB: balcao
+    ports:
+      - "127.0.0.1:${BALCAO_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "balcao", "-d", "balcao"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    image: "${COMPOSE_PROJECT_NAME}-api-local"
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    command: ["node", "--import", "tsx", "src/main.ts"]
+    init: true
+    user: "${BALCAO_UID:-1000}:${BALCAO_GID:-1000}"
+    environment: &api-environment
+      DATABASE_URL: "postgresql://balcao:${BALCAO_DB_PASSWORD:?Use ./project up}@db:5432/balcao"
+      JWT_SECRET: ${BALCAO_JWT_SECRET:?Use ./project up}
+      PORT: "4000"
+      HOST: "0.0.0.0"
+      FRONTEND_ORIGIN: "http://localhost:5173"
+      AI_MODE: fake
+      UPLOAD_DIR: /uploads
+      TRIAGE_INTERVAL_MS: "2000"
+    ports:
+      - "127.0.0.1:0:4000"
+    volumes:
+      - type: bind
+        source: ${BALCAO_UPLOADS:-./node_modules/.balcao-local/uploads}
+        target: /uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    image: "${COMPOSE_PROJECT_NAME}-api-local"
+    command: ["node", "--import", "tsx", "src/jobs/triage-worker.ts"]
+    init: true
+    user: "${BALCAO_UID:-1000}:${BALCAO_GID:-1000}"
+    environment: *api-environment
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    image: "${COMPOSE_PROJECT_NAME}-web-local"
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    init: true
+    environment:
+      BALCAO_API_PROXY_TARGET: "http://api:4000"
+    ports:
+      - "127.0.0.1:0:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+
+networks:
+  default:
+    external: true
+    name: ${BALCAO_NETWORK:?Use ./project up}
