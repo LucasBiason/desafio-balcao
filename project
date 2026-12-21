@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$root"
+case "${1:-}" in
+  up) exec node harness/up.mjs ;;
+  down) exec node harness/down.mjs ;;
+  *) printf 'Uso: ./project up | down\n' >&2; exit 2 ;;
+esac
